@@ -4,8 +4,15 @@ Lift Log is a web app you install on your iPhone home screen. Once installed, it
 
 ## What it does
 - **Log workouts.** Add exercises, enter weight and reps, and tick off each set. Your sets from last time are filled in for you.
+- **Next-weight suggestions.** If you hit all your reps last time, Lift Log suggests adding a step (2.5 kg / 5 lb by default; change it in **Settings → Progression**). Tap **Use** to apply it.
+- **Warm-up sets.** Tap **Add warm-ups** for a ramp up to your working weight, or tap a set's number to mark it as a warm-up. Warm-ups don't count toward volume, charts or PRs.
+- **RPE.** Turn on **Settings → Track RPE** to rate how hard each set felt (6–10).
+- **Supersets.** Tap **Superset with next** to join exercises you do back to back. The rest timer waits until you finish the last exercise in the group.
+- **Bodyweight exercises.** Pull-ups, chin-ups, dips, push-ups and hanging leg raises take extra weight, or tap **Added weight** to switch to **Assisted**. Mark your own exercises as bodyweight when you create them or on their page.
+- **Plate calculator.** Tap the bar icon on an exercise to see which plates go on each side. Set your bar and the plates you own in **Settings → Plates**.
 - **Rest timer.** It starts when you tick off a set and beeps when the rest is over.
-- **Progress.** Workouts per week, weekly volume, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
+- **Progress.** Your weekly streak and a calendar of the last 18 weeks, workouts and volume per week, sets per muscle group against your recent average, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
+- **Bodyweight log.** Log your weight on the Progress tab to see the trend. Charts for bodyweight exercises then count your full load.
 - **Strava.** Each workout is posted as a *Weight Training* activity with every set in the description. This can happen automatically or with one tap.
 - **Apple Health.** Each workout can be saved to Health through a shortcut you build once. This can happen automatically or with one tap.
 - **Routines.** Save the workouts you do often (like *Push* or *Legs*) with their exercises and set counts, then start one with a tap. Weights and reps are filled in from your last session. Make one with **+ New** on the Workouts tab, or tap **Save as routine** on a finished workout.

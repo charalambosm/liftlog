@@ -8,6 +8,7 @@
   --accent: #d4ff3a;
   --accent-ink: #12140a;
   --danger: #ff5a5f;
+  --warm: #ffb84d;
   --strava: #fc4c02;
   --radius: 14px;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -153,6 +154,7 @@ a { color: var(--accent); }
 }
 .sheet .topbar { padding-top: 14px; border-radius: 18px 18px 0 0; background: transparent; }
 .sheet.short { top: auto; max-height: 85vh; }
+.sheet.short .content { flex: 0 1 auto; }
 .sheet .content { padding-bottom: calc(var(--safe-bottom) + 24px); }
 .screen.push { z-index: 8; }
 .screen.cover { z-index: 10; }
@@ -201,3 +203,46 @@ a { color: var(--accent); }
 }
 #toast.show { transform: translate(-50%, 0); }
 #toast.error { border-color: var(--danger); }
+
+/* Warm-ups, RPE, suggestions */
+span.toggle { display: inline-block; }
+.set-grid.rpe { grid-template-columns: 28px 1fr 1fr 52px 44px; }
+.set-grid button.n { height: 34px; border-radius: 8px; }
+.set-grid button.n.warm, .warm-tag { color: var(--warm); font-weight: 750; }
+.set-grid button.n.warm { background: rgba(255, 184, 77, .12); }
+.suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+.suggest b { color: var(--accent); }
+.suggest button { margin-left: auto; padding: 4px 12px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 13px; }
+.mini-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.mini-links button { color: var(--accent); font-size: 13px; font-weight: 600; padding: 2px 0; }
+.mini-links button:only-child { margin-left: auto; }
+.exercise .pill { cursor: pointer; }
+
+/* Supersets: a coloured edge joins exercises done back to back */
+.exercise.ss { border-left: 3px solid var(--accent); }
+.exercise.ss-next { margin-bottom: -6px; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.exercise.ss-next + .exercise.ss { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+.ss-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+
+/* Plate calculator */
+.plates-row { display: flex; align-items: center; gap: 4px; min-height: 110px; overflow-x: auto; padding: 4px 0; }
+.bar-end { width: 26px; height: 12px; background: var(--muted); border-radius: 3px; flex: none; }
+.plate { flex: none; width: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 11px; font-weight: 700; writing-mode: vertical-rl; transform: rotate(180deg); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 7px 12px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-weight: 650; font-size: 14px; }
+.chip.on { background: rgba(212, 255, 58, .14); border-color: var(--accent); color: var(--accent); }
+
+/* Progress: heatmap and muscle groups */
+.heatmap { margin-top: 10px; }
+.heatmap .hm0 { fill: var(--surface-2); }
+.heatmap .hm1 { fill: var(--accent); fill-opacity: .5; }
+.heatmap .hm2 { fill: var(--accent); }
+.mg-row { display: grid; grid-template-columns: 76px 1fr 28px; gap: 10px; align-items: center; }
+.mg-row + .mg-row { margin-top: 10px; }
+.mg-name { font-size: 14px; font-weight: 600; }
+.mg-track { position: relative; height: 10px; background: var(--surface-2); border-radius: 99px; }
+.mg-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+.mg-fill.low { background: var(--warm); }
+.mg-avg { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 2px; opacity: .8; }
+.mg-n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
