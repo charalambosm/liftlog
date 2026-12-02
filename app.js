@@ -84,7 +84,7 @@ function freshDB() {
     bodyweights: [],    // { id, t, kg }
     settings: {
       unit: 'kg', rest: 90, restSound: true, autoUpload: true, clientId: '', clientSecret: '', healthAuto: false, healthShortcut: 'Lift Log to Health',
-      rpe: false, incKg: 2.5, incLb: 5, barKg: 20, barLb: 45,
+      rpe: false, incKg: 2.5, incLb: 5, barKg: 20, barLb: 45, effort: 'auto',
       platesKg: [25, 20, 15, 10, 5, 2.5, 1.25], platesLb: [45, 35, 25, 10, 5, 2.5],
     },
     strava: null,
@@ -488,6 +488,33 @@ async function uploadWorkout(id) {
    Web apps can't use HealthKit, so Lift Log runs a shortcut the user builds once.
    The shortcut receives the workout as JSON text and uses the "Log Workout" action.
    ========================================================================= */
+/* ---------- calorie estimate ---------- */
+// MET values for weight training from the Compendium of Physical Activities.
+const EFFORT_MET = { light: 3.5, moderate: 5, hard: 6 };
+const DEFAULT_BW_KG = 75;
+/**
+ * How hard the session was, as a MET value. "Auto" goes by work sets per minute:
+ * 0.2 or fewer (long rests) → 3.5, about 0.3 (typical) → 5, 0.4 or more (short rests, supersets) → 6,
+ * with values in between scaled smoothly.
+ */
+function workoutMet(w) {
+  const fixed = EFFORT_MET[db.settings.effort];
+  if (fixed) return fixed;
+  const perMin = setCount(w) / Math.max(1, (w.end - w.start) / 60000);
+  if (perMin <= 0.2) return 3.5;
+  if (perMin <= 0.3) return 3.5 + ((perMin - 0.2) / 0.1) * 1.5;
+  if (perMin <= 0.4) return 5 + ((perMin - 0.3) / 0.1) * 1;
+  return 6;
+}
+/** Estimated active calories: (MET − 1) × bodyweight (kg) × hours. Resting calories are left out, as Health counts those separately. */
+function workoutCalories(w) {
+  const logged = bwAt(w.start);
+  const kg = logged || DEFAULT_BW_KG;
+  const met = workoutMet(w);
+  const hours = Math.max(0, w.end - w.start) / 3600000;
+  return { kcal: Math.round((met - 1) * kg * hours), met, kg, assumed: !logged };
+}
+
 function healthPayload(w) {
   return JSON.stringify({
     name: w.name,
@@ -495,6 +522,7 @@ function healthPayload(w) {
     start: isoLocal(w.start),
     end: isoLocal(w.end),
     minutes: Math.max(1, Math.round((w.end - w.start) / 60000)),
+    calories: workoutCalories(w).kcal,
     sets: setCount(w),
     volume: Math.round(toDisp(volume(w))),
     unit: unit(),
@@ -631,7 +659,7 @@ function isoLocal(ts) {
 }
 function describeWorkout(w) {
   const prs = new Set(prsIn(w));
-  const lines = [`${w.entries.length} exercises · ${setCount(w)} sets · ${fmtVol(volume(w))} lifted`, ''];
+  const lines = [`${w.entries.length} exercises · ${setCount(w)} sets · ${fmtVol(volume(w))} lifted · ~${workoutCalories(w).kcal} kcal (estimate)`, ''];
   const labels = ssLabels(w.entries);
   w.entries.forEach((e) => {
     const ex = exById(e.exerciseId);
@@ -760,6 +788,10 @@ function workoutDetail(id) {
       <div class="stat"><div class="v">${setCount(w)}</div><div class="l">Sets</div></div>
       <div class="stat"><div class="v">${Math.round(toDisp(volume(w))).toLocaleString()}</div><div class="l">Volume (${unit()})</div></div>
     </div>`;
+  const cal = workoutCalories(w);
+  body += `<div class="muted small" style="margin:10px 4px 0">~<b style="color:var(--text)">${cal.kcal} kcal</b> active (estimate) · intensity ${num(cal.met)} MET · ${cal.assumed
+      ? `assumes ${fmtW(cal.kg)}. <button class="link-btn" style="font-size:13px" data-a="logBw">Log your bodyweight</button> for a better estimate.`
+      : `bodyweight ${fmtW(cal.kg)}`}</div>`;
   const labels = ssLabels(w.entries);
   body += w.entries.map((e) => {
     const ex = exById(e.exerciseId);
@@ -1188,6 +1220,10 @@ function settingsView() {
     ${seg(incKey, (lb ? [1.25, 2.5, 5, 10] : [1, 1.25, 2.5, 5]).map((v) => [v, `+${v} ${s.unit}`]))}
     <div class="list" style="margin-top:10px"><div class="row"><div class="grow"><div class="title">Track RPE</div>
       <div class="sub">Rate how hard each set felt, from 6 to 10</div></div>${toggle('rpe')}</div></div>
+    <div class="section-title">Calories</div>
+    <div class="help" style="margin:0 4px 8px">Lift Log estimates active calories from your bodyweight, the workout's length and how hard it was.
+      <b>Auto</b> judges intensity from how many sets you do per minute.</div>
+    ${seg('effort', [['auto', 'Auto'], ['light', 'Light'], ['moderate', 'Moderate'], ['hard', 'Hard']])}
     <div class="section-title">Plates</div>
     <div class="help" style="margin:0 4px 8px">Bar weight</div>
     ${seg(barKey, (lb ? [45, 35, 25, 15] : [20, 15, 10, 7]).map((v) => [v, `${v} ${s.unit}`]))}
@@ -1216,8 +1252,8 @@ function settingsView() {
     <div class="card" style="padding:14px"><div class="help">Web apps can't write to Health directly, so Lift Log hands each workout to a shortcut. Build it once in the <b>Shortcuts</b> app:
       <ol><li>Create a new shortcut and name it exactly as below.</li>
       <li>Add <b>Get Dictionary from Input</b> and set it to use the <b>Shortcut Input</b>.</li>
-      <li>Add <b>Get Dictionary Value</b> twice: once for the key <code>start</code> and once for <code>minutes</code>.</li>
-      <li>Add <b>Log Workout</b>. Set the type to <b>Traditional Strength Training</b>, the start date to <code>start</code>, and the duration to <code>minutes</code> minutes.</li>
+      <li>Add <b>Get Dictionary Value</b> three times: for the keys <code>start</code>, <code>minutes</code> and <code>calories</code>.</li>
+      <li>Add <b>Log Workout</b> and set the type to <b>Traditional Strength Training</b>. Tap the arrow to show more fields, then set the date to <code>start</code>, the duration to <code>minutes</code> minutes, the calories to <code>calories</code> kcal, and the distance to 0.</li>
       <li>Run it once from a workout and allow access to Health when iOS asks.</li></ol></div>
       <div class="field" style="margin-top:12px"><label>Shortcut name</label><input data-in="healthShortcut" value="${esc(s.healthShortcut)}" autocomplete="off"></div></div>
     <div class="list" style="margin-top:10px"><div class="row"><div class="grow"><div class="title">Send automatically when I finish</div>
@@ -1516,7 +1552,7 @@ const actions = {
   },
   exportData: async () => {
     const data = JSON.stringify({ app: 'liftlog', version: 1, exportedAt: new Date().toISOString(), exercises: db.exercises, workouts: db.workouts, routines: db.routines, bodyweights: db.bodyweights,
-      settings: Object.fromEntries(['unit', 'rest', 'rpe', 'incKg', 'incLb', 'barKg', 'barLb', 'platesKg', 'platesLb'].map((k) => [k, db.settings[k]])) });
+      settings: Object.fromEntries(['unit', 'rest', 'rpe', 'effort', 'incKg', 'incLb', 'barKg', 'barLb', 'platesKg', 'platesLb'].map((k) => [k, db.settings[k]])) });
     const name = `liftlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([data], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {

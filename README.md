@@ -14,7 +14,7 @@ Lift Log is a web app you install on your iPhone home screen. Once installed, it
 - **Progress.** Your weekly streak and a calendar of the last 18 weeks, workouts and volume per week, sets per muscle group against your recent average, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
 - **Bodyweight log.** Log your weight on the Progress tab to see the trend. Charts for bodyweight exercises then count your full load.
 - **Strava.** Each workout is posted as a *Weight Training* activity with every set in the description. This can happen automatically or with one tap.
-- **Apple Health.** Each workout can be saved to Health through a shortcut you build once. This can happen automatically or with one tap.
+- **Apple Health.** Each workout can be saved to Health through a shortcut you build once, with an estimate of the calories you burned. This can happen automatically or with one tap.
 - **Routines.** Save the workouts you do often (like *Push* or *Legs*) with their exercises and set counts, then start one with a tap. Weights and reps are filled in from your last session. Make one with **+ New** on the Workouts tab, or tap **Save as routine** on a finished workout.
 - **Repeat a workout** to run the same session again. You can also export and restore backups, use kg or lb, and add your own exercises.
 
@@ -47,13 +47,15 @@ Web apps can't write to Apple Health directly. Instead, Lift Log sends each work
 
 1. In Shortcuts, create a new shortcut named **Lift Log to Health**. You can use another name if you also enter it in Lift Log under **Settings → Apple Health**.
 2. Add **Get Dictionary from Input** and set it to use the **Shortcut Input**.
-3. Add **Get Dictionary Value** twice: once for the key `start` and once for `minutes`.
-4. Add **Log Workout**. Set the type to **Traditional Strength Training**, the start date to `start`, and the duration to `minutes` minutes.
+3. Add **Get Dictionary Value** three times: for the keys `start`, `minutes` and `calories`.
+4. Add **Log Workout** and set the type to **Traditional Strength Training**. Tap the arrow to show more fields, then set the date to `start`, the duration to `minutes` minutes, the calories to `calories` kcal, and the distance to 0. Shortcuts needs a value in every field.
 5. In Lift Log, open a finished workout and tap **Send to Apple Health**. Allow access to Health when iOS asks.
 
 To send every workout when you finish it, turn on **Settings → Apple Health → Send automatically when I finish**. If you use Strava too, Lift Log uploads to Strava first and then opens Shortcuts.
 
 The shortcut also receives `end`, `sets`, `volume`, `unit`, `name` and `notes` (the full set list), so you can add more steps, such as saving the notes to the Notes app.
+
+**About the calories.** Web apps can't read your Apple Watch, so `calories` is an estimate of active calories: (MET − 1) × bodyweight in kg × hours. The MET (intensity) goes from 3.5 for long rests to 6 for short rests and supersets, based on how many work sets you do per minute. Set it to Light, Moderate or Hard yourself in **Settings → Calories**. Lift Log uses your latest logged bodyweight (or 75 kg if you haven't logged one). If you record the workout on your Apple Watch instead, don't also send it from Lift Log, or Health will count it twice.
 
 ## Your data
 All workouts are saved on your phone. iOS keeps data for home-screen apps, but it's still worth using **Settings → Export backup** now and then. You can restore that file on any device.

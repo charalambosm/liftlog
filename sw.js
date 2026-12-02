@@ -1,5 +1,5 @@
 // Caches the app so it opens instantly and works offline at the gym.
-const CACHE = 'liftlog-v5';
+const CACHE = 'liftlog-v6';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
