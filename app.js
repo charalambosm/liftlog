@@ -21,6 +21,7 @@ const ICONS = {
   chev: 'M9 6l6 6-6 6',
   back: 'M15 6l-6 6 6 6',
   down: 'M6 9l6 6 6-6',
+  up: 'M6 15l6-6 6 6',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   close: 'M6 6l12 12M18 6L6 18',
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
@@ -73,6 +74,7 @@ function freshDB() {
     version: 1,
     exercises: SEED.map(([name, cat]) => ({ id: uid(), name, cat, custom: false })),
     workouts: [],
+    routines: [],       // { id, name, entries: [{ exerciseId, sets }] }, sets = how many sets to plan
     settings: { unit: 'kg', rest: 90, restSound: true, autoUpload: true, clientId: '', clientSecret: '', healthAuto: false, healthShortcut: 'Lift Log to Health' },
     strava: null,
   };
@@ -82,6 +84,7 @@ function loadDB() {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && Array.isArray(d.exercises) && Array.isArray(d.workouts)) {
       d.settings = { ...freshDB().settings, ...(d.settings || {}) };
+      if (!Array.isArray(d.routines)) d.routines = [];
       return d;
     }
   } catch (_) { /* fall through */ }
@@ -107,6 +110,7 @@ const inputVal = (kg) => (kg ? String(Math.round(toDisp(kg) * 100) / 100) : '');
 const exById = (id) => db.exercises.find((e) => e.id === id);
 const exName = (id) => exById(id)?.name ?? 'Deleted exercise';
 const wById = (id) => db.workouts.find((w) => w.id === id);
+const rById = (id) => db.routines.find((r) => r.id === id);
 const activeWorkout = () => db.workouts.find((w) => !w.end);
 const finished = () => db.workouts.filter((w) => w.end).sort((a, b) => b.start - a.start);
 const doneSets = (entry) => entry.sets.filter((s) => s.done);
@@ -224,6 +228,47 @@ function startWorkout(template) {
   save();
   openActive();
 }
+
+/* ---------- routines ---------- */
+/** Planned sets for one routine exercise, using the weights and reps from last time. */
+function plannedSets(exerciseId, count) {
+  const last = lastSession(exerciseId)?.sets || [];
+  return Array.from({ length: Math.max(1, count) }, (_, i) => {
+    const s = last[Math.min(i, last.length - 1)];
+    return { id: uid(), kg: s?.kg || 0, reps: s?.reps || 10, done: false };
+  });
+}
+function startRoutine(id) {
+  const r = rById(id);
+  if (!r) return;
+  if (activeWorkout()) { toast('Finish or discard your current workout first', true); return openActive(); }
+  if (!r.entries.length) return toast('Add exercises to this routine first', true);
+  const w = { id: uid(), name: r.name.trim() || defaultName(), start: Date.now(), end: null, notes: '', stravaId: null, routineId: r.id,
+    entries: r.entries.map((e) => ({ id: uid(), exerciseId: e.exerciseId, sets: plannedSets(e.exerciseId, e.sets) })) };
+  db.workouts.push(w);
+  save();
+  openActive();
+}
+function newRoutine(fromWorkout) {
+  const r = { id: uid(), name: fromWorkout?.name || 'New Routine', entries: [] };
+  if (fromWorkout) {
+    fromWorkout.entries.forEach((e) => {
+      const n = doneSets(e).length;
+      const same = r.entries.find((x) => x.exerciseId === e.exerciseId);
+      if (same) same.sets += n; else if (n) r.entries.push({ exerciseId: e.exerciseId, sets: n });
+    });
+  }
+  db.routines.push(r);
+  save();
+  ui.tab = 'workouts';
+  ui.stack.push({ type: 'routine', id: r.id });
+  ui.anim = 'push';
+  render();
+  if (!fromWorkout) setTimeout(() => { const el = $('[data-in="rname"]'); el?.focus(); el?.select(); }, 350);
+}
+const routineSummary = (r) => r.entries.length
+  ? r.entries.map((e) => exName(e.exerciseId)).join(' · ')
+  : 'No exercises yet';
 function openActive() {
   ui.activeOpen = true;
   ui.anim = 'cover';
@@ -552,6 +597,15 @@ function workoutsView() {
       <div class="help" style="margin-top:4px">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Lift Log will open full-screen like a normal app and keep your data safe.</div></div>`;
   }
 
+  body += `<div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Routines
+    <button class="link-btn" data-a="newRoutine">+ New</button></div>`;
+  body += db.routines.length
+    ? `<div class="list">${db.routines.map((r) => `<div class="row">
+        <button class="grow" style="text-align:left" data-a="openRoutine" data-id="${r.id}"><div class="title">${esc(r.name || 'Untitled routine')}</div>
+        <div class="sub">${esc(routineSummary(r))}</div></button>
+        <button class="mini-btn" data-a="startRoutine" data-id="${r.id}" ${active || !r.entries.length ? 'disabled' : ''}>Start</button></div>`).join('')}</div>`
+    : `<div class="card help" style="padding:14px">Save the workouts you do often, like <i>Push</i> or <i>Legs</i>, and start them with one tap. Tap <b>+ New</b>, or open a finished workout and tap <b>Save as routine</b>.</div>`;
+
   if (!list.length) {
     body += emptyState('dumbbell', 'No workouts yet', 'Start a workout, add exercises and check off your sets.');
   } else {
@@ -602,8 +656,40 @@ function workoutDetail(id) {
 
   body += `<div style="margin-top:22px;display:grid;gap:10px">
     <button class="btn secondary" data-a="repeat" data-id="${w.id}">${ic('repeat')} Repeat this workout</button>
+    <button class="btn secondary" data-a="saveRoutine" data-id="${w.id}">${ic('list')} Save as routine</button>
     <button class="btn danger" data-a="deleteWorkout" data-id="${w.id}">Delete workout</button></div>`;
   return pushScreen('w-' + id, w.name, body);
+}
+
+/* ---------- Routine editor ---------- */
+function routineDetail(id) {
+  const r = rById(id);
+  if (!r) return pushScreen('gone', 'Routine', emptyState('list', 'Routine not found', ''));
+  const active = activeWorkout();
+  let body = `<input class="name-input" data-in="rname" data-id="${r.id}" value="${esc(r.name)}" placeholder="Routine name" aria-label="Routine name">
+    <div class="muted small">Changes save automatically. Weights and reps are filled in from your last session when you start.</div>`;
+
+  body += r.entries.map((e, i) => {
+    const last = lastSession(e.exerciseId);
+    return `<div class="exercise">
+      <div class="exercise-head"><div class="name">${esc(exName(e.exerciseId))}</div>
+        <button class="icon-btn" data-a="routineMove" data-id="${r.id}" data-i="${i}" data-dir="-1" aria-label="Move up" ${i ? '' : 'disabled style="opacity:.3"'}>${ic('up')}</button>
+        <button class="icon-btn" data-a="routineMove" data-id="${r.id}" data-i="${i}" data-dir="1" aria-label="Move down" ${i < r.entries.length - 1 ? '' : 'disabled style="opacity:.3"'}>${ic('down')}</button>
+        <button class="icon-btn" data-a="routineRemove" data-id="${r.id}" data-i="${i}" aria-label="Remove exercise">${ic('trash')}</button></div>
+      ${last ? `<div class="last">Last (${fmtDate(last.w.start, { month: 'short', day: 'numeric' })}): ${setsSummary(last.sets)}</div>` : ''}
+      <div class="set-actions" style="align-items:center"><button data-a="routineSets" data-id="${r.id}" data-i="${i}" data-d="-1" aria-label="Fewer sets">−</button>
+        <div style="flex:1.4;text-align:center;font-weight:650">${e.sets} set${e.sets > 1 ? 's' : ''}</div>
+        <button data-a="routineSets" data-id="${r.id}" data-i="${i}" data-d="1" aria-label="More sets">+</button></div>
+    </div>`;
+  }).join('');
+
+  if (!r.entries.length) body += emptyState('list', 'No exercises yet', 'Add the exercises you do in this routine.');
+  body += `<button class="btn secondary" style="margin-top:14px" data-a="routineAddExercise" data-id="${r.id}">${ic('plus')} Add Exercises</button>
+    <div style="margin-top:22px;display:grid;gap:10px">
+    <button class="btn" data-a="startRoutine" data-id="${r.id}" ${active || !r.entries.length ? 'disabled' : ''}>${ic('dumbbell')} Start this routine</button>
+    ${active ? '<div class="muted small" style="text-align:center">Finish your current workout to start another.</div>' : ''}
+    <button class="btn danger" data-a="deleteRoutine" data-id="${r.id}">Delete routine</button></div>`;
+  return pushScreen('r-' + id, r.name || 'Routine', body);
 }
 
 /* ---------- Active workout ---------- */
@@ -731,6 +817,7 @@ function exerciseDetail(id) {
   if (!ex) return pushScreen('gone', 'Exercise', emptyState('list', 'Exercise not found', ''));
   const h = exHistory(id);
   const del = ex.custom && !db.workouts.some((w) => w.entries.some((e) => e.exerciseId === id))
+    && !db.routines.some((r) => r.entries.some((e) => e.exerciseId === id))
     ? `<button class="link danger" data-a="deleteExercise" data-id="${id}">Delete</button>` : '';
   if (!h.length) return pushScreen('e-' + id, ex.name, emptyState('chart', 'No history yet', `Log ${esc(ex.name)} in a workout to see your progress.`), del);
 
@@ -832,7 +919,7 @@ function render() {
 
   const root = { workouts: workoutsView, progress: progressView, exercises: exercisesView, settings: settingsView }[ui.tab]();
   const top = ui.stack[ui.stack.length - 1];
-  const pushed = top ? (top.type === 'workout' ? workoutDetail(top.id) : exerciseDetail(top.id)) : '';
+  const pushed = top ? { workout: workoutDetail, exercise: exerciseDetail, routine: routineDetail }[top.type](top.id) : '';
   $('#app').innerHTML = root + pushed + tabBar();
 
   if (ui.activeOpen && !activeWorkout()) ui.activeOpen = false;
@@ -863,7 +950,13 @@ function tick() {
    ========================================================================= */
 const actions = {
   tab: (d) => { ui.tab = d.tab; ui.stack = []; render(); $('[data-scroll^="root"]')?.scrollTo(0, 0); },
-  back: () => { ui.stack.pop(); render(); },
+  back: () => {
+    const top = ui.stack.pop();
+    // A brand-new routine that was left empty and unnamed isn't worth keeping.
+    const r = top?.type === 'routine' && rById(top.id);
+    if (r && !r.entries.length && (!r.name.trim() || r.name === 'New Routine')) { db.routines = db.routines.filter((x) => x !== r); save(); }
+    render();
+  },
   openWorkout: (d) => { ui.stack.push({ type: 'workout', id: d.id }); ui.anim = 'push'; ui.activeOpen = false; render(); },
   openExercise: (d) => { ui.stack.push({ type: 'exercise', id: d.id }); ui.anim = 'push'; render(); },
   start: () => startWorkout(),
@@ -871,6 +964,41 @@ const actions = {
   repeat: (d) => {
     if (activeWorkout()) { toast('Finish or discard your current workout first', true); return openActive(); }
     startWorkout(wById(d.id));
+  },
+  newRoutine: () => newRoutine(),
+  saveRoutine: (d) => { newRoutine(wById(d.id)); toast('Routine saved — rename or adjust it here'); },
+  openRoutine: (d) => { ui.stack.push({ type: 'routine', id: d.id }); ui.anim = 'push'; render(); },
+  startRoutine: (d) => startRoutine(d.id),
+  routineAddExercise: (d) => { ui.sheet = { type: 'picker', search: '', selected: [], routineId: d.id }; ui.anim = 'sheet'; render(); },
+  routineSets: (d) => {
+    const e = rById(d.id)?.entries[d.i];
+    if (!e) return;
+    e.sets = Math.min(20, Math.max(1, e.sets + Number(d.d)));
+    save();
+    render();
+  },
+  routineMove: (d) => {
+    const list = rById(d.id)?.entries;
+    const i = Number(d.i), j = i + Number(d.dir);
+    if (!list || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    save();
+    render();
+  },
+  routineRemove: (d) => {
+    const r = rById(d.id);
+    if (!r) return;
+    r.entries.splice(Number(d.i), 1);
+    save();
+    render();
+  },
+  deleteRoutine: (d) => {
+    const r = rById(d.id);
+    if (!r || !confirm(`Delete the routine “${r.name || 'Untitled routine'}”? Your past workouts are kept.`)) return;
+    db.routines = db.routines.filter((x) => x.id !== d.id);
+    save();
+    ui.stack.pop();
+    render();
   },
   minimize: () => { ui.activeOpen = false; render(); },
   finish: () => finishWorkout(),
@@ -884,7 +1012,16 @@ const actions = {
     $('#picker-list').innerHTML = pickerList();
     $('#pick-add').textContent = sel.length ? `Add (${sel.length})` : '';
   },
-  pickAdd: () => { addExercises(ui.sheet.selected); ui.sheet = null; render(); },
+  pickAdd: () => {
+    const { selected, routineId } = ui.sheet;
+    if (routineId) {
+      const r = rById(routineId);
+      selected.forEach((exerciseId) => r?.entries.push({ exerciseId, sets: Math.max(1, lastSession(exerciseId)?.sets.length || 3) }));
+      save();
+    } else addExercises(selected);
+    ui.sheet = null;
+    render();
+  },
   closeSheet: () => { ui.sheet = ui.sheet?.from || null; render(); },
   newExercise: () => {
     const from = ui.sheet?.type === 'picker' ? ui.sheet : null;
@@ -973,7 +1110,7 @@ const actions = {
     render();
   },
   exportData: async () => {
-    const data = JSON.stringify({ app: 'liftlog', version: 1, exportedAt: new Date().toISOString(), exercises: db.exercises, workouts: db.workouts, settings: { unit: db.settings.unit, rest: db.settings.rest } });
+    const data = JSON.stringify({ app: 'liftlog', version: 1, exportedAt: new Date().toISOString(), exercises: db.exercises, workouts: db.workouts, routines: db.routines, settings: { unit: db.settings.unit, rest: db.settings.rest } });
     const name = `liftlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([data], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -999,6 +1136,7 @@ document.addEventListener('click', (ev) => {
 const inputs = {
   wname: (v) => { activeWorkout().name = v; },
   wnotes: (v) => { activeWorkout().notes = v; },
+  rname: (v, d) => { const r = rById(d.id); if (r) r.name = v; },
   kg: (v, d) => { const { set } = findSet(d.e, d.s); if (set) set.kg = Math.max(0, fromDisp(parseFloat(v.replace(',', '.')) || 0)); },
   reps: (v, d) => { const { set } = findSet(d.e, d.s); if (set) set.reps = Math.max(0, parseInt(v, 10) || 0); },
   clientId: (v) => { db.settings.clientId = v.trim(); },
@@ -1029,6 +1167,7 @@ document.addEventListener('change', async (ev) => {
       if (!confirm(`Replace your data with this backup (${data.workouts.length} workouts)?`)) return;
       db.exercises = data.exercises;
       db.workouts = data.workouts;
+      db.routines = Array.isArray(data.routines) ? data.routines : [];
       if (data.settings) Object.assign(db.settings, data.settings);
       save();
       toast('Backup restored ✓');

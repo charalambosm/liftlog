@@ -8,6 +8,7 @@ Lift Log is a web app you install on your iPhone home screen. Once installed, it
 - **Progress.** Workouts per week, weekly volume, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
 - **Strava.** Each workout is posted as a *Weight Training* activity with every set in the description. This can happen automatically or with one tap.
 - **Apple Health.** Each workout can be saved to Health through a shortcut you build once. This can happen automatically or with one tap.
+- **Routines.** Save the workouts you do often (like *Push* or *Legs*) with their exercises and set counts, then start one with a tap. Weights and reps are filled in from your last session. Make one with **+ New** on the Workouts tab, or tap **Save as routine** on a finished workout.
 - **Repeat a workout** to run the same session again. You can also export and restore backups, use kg or lb, and add your own exercises.
 
 ## 1. Put it online (free, about 5 minutes)

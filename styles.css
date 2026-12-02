@@ -84,6 +84,10 @@ a { color: var(--accent); }
 .btn.danger { background: none; color: var(--danger); font-weight: 600; }
 .btn.strava { background: var(--strava); color: #fff; }
 .btn[disabled] { opacity: .5; }
+.mini-btn { flex: none; padding: 7px 14px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.mini-btn[disabled] { opacity: .35; }
+.link-btn { color: var(--accent); font-size: 14px; font-weight: 650; text-transform: none; letter-spacing: 0; }
+.icon-btn[disabled] { cursor: default; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
