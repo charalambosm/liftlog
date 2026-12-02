@@ -73,7 +73,7 @@ function freshDB() {
     version: 1,
     exercises: SEED.map(([name, cat]) => ({ id: uid(), name, cat, custom: false })),
     workouts: [],
-    settings: { unit: 'kg', rest: 90, restSound: true, autoUpload: true, clientId: '', clientSecret: '' },
+    settings: { unit: 'kg', rest: 90, restSound: true, autoUpload: true, clientId: '', clientSecret: '', healthAuto: false, healthShortcut: 'Lift Log to Health' },
     strava: null,
   };
 }
@@ -273,7 +273,14 @@ function finishWorkout() {
 
   const prs = prsIn(w).length;
   toast(prs ? `Workout saved · ${prs} new PR${prs > 1 ? 's' : ''} 🎉` : 'Workout saved 💪');
-  if (Strava.connected() && db.settings.autoUpload) setTimeout(() => uploadWorkout(w.id), 900);
+  const autoStrava = Strava.connected() && db.settings.autoUpload;
+  if (autoStrava || db.settings.healthAuto) {
+    setTimeout(async () => {
+      // Strava first: opening Shortcuts sends Lift Log to the background, which can cut off an upload in progress.
+      if (autoStrava) await uploadWorkout(w.id);
+      if (db.settings.healthAuto) sendToHealth(w.id);
+    }, 900);
+  }
 }
 function discardWorkout(skipConfirm) {
   const w = activeWorkout();
@@ -302,6 +309,37 @@ async function uploadWorkout(id) {
     ui.uploading.delete(id);
     render();
   }
+}
+
+/* =========================================================================
+   Apple Health (through the Shortcuts app)
+   Web apps can't use HealthKit, so Lift Log runs a shortcut the user builds once.
+   The shortcut receives the workout as JSON text and uses the "Log Workout" action.
+   ========================================================================= */
+function healthPayload(w) {
+  return JSON.stringify({
+    name: w.name,
+    type: 'Traditional Strength Training',
+    start: isoLocal(w.start),
+    end: isoLocal(w.end),
+    minutes: Math.max(1, Math.round((w.end - w.start) / 60000)),
+    sets: setCount(w),
+    volume: Math.round(toDisp(volume(w))),
+    unit: unit(),
+    notes: describeWorkout(w),
+  });
+}
+function sendToHealth(id) {
+  const w = wById(id);
+  if (!w?.end) return;
+  const name = (db.settings.healthShortcut || '').trim();
+  if (!name) return toast('Enter your shortcut name in Settings → Apple Health', true);
+  // Recorded when the shortcut is launched; Lift Log can't see whether it succeeded.
+  w.healthAt = Date.now();
+  save();
+  render();
+  const q = new URLSearchParams({ name, input: 'text', text: healthPayload(w) });
+  location.href = 'shortcuts://run-shortcut?' + q.toString().replace(/\+/g, '%20');
 }
 
 /* =========================================================================
@@ -558,6 +596,10 @@ function workoutDetail(id) {
     body += `<div class="card help" style="padding:14px">Connect Strava in <b>Settings</b> to post your workouts there automatically.</div>`;
   }
 
+  body += `<div class="section-title">Apple Health</div>
+    <button class="btn secondary" data-a="health" data-id="${w.id}">${w.healthAt ? 'Send to Apple Health again' : 'Send to Apple Health'}</button>
+    ${w.healthAt ? `<div class="muted small" style="margin:6px 4px 0">Sent ${fmtDate(w.healthAt)} · ${fmtTime(w.healthAt)}</div>` : ''}`;
+
   body += `<div style="margin-top:22px;display:grid;gap:10px">
     <button class="btn secondary" data-a="repeat" data-id="${w.id}">${ic('repeat')} Repeat this workout</button>
     <button class="btn danger" data-a="deleteWorkout" data-id="${w.id}">Delete workout</button></div>`;
@@ -760,6 +802,17 @@ function settingsView() {
       <button class="btn strava" data-a="stravaConnect">Connect with Strava</button></div>`;
   }
 
+  body += `<div class="section-title">Apple Health</div>
+    <div class="card" style="padding:14px"><div class="help">Web apps can't write to Health directly, so Lift Log hands each workout to a shortcut. Build it once in the <b>Shortcuts</b> app:
+      <ol><li>Create a new shortcut and name it exactly as below.</li>
+      <li>Add <b>Get Dictionary from Input</b> and set it to use the <b>Shortcut Input</b>.</li>
+      <li>Add <b>Get Dictionary Value</b> twice: once for the key <code>start</code> and once for <code>minutes</code>.</li>
+      <li>Add <b>Log Workout</b>. Set the type to <b>Traditional Strength Training</b>, the start date to <code>start</code>, and the duration to <code>minutes</code> minutes.</li>
+      <li>Run it once from a workout and allow access to Health when iOS asks.</li></ol></div>
+      <div class="field" style="margin-top:12px"><label>Shortcut name</label><input data-in="healthShortcut" value="${esc(s.healthShortcut)}" autocomplete="off"></div></div>
+    <div class="list" style="margin-top:10px"><div class="row"><div class="grow"><div class="title">Send automatically when I finish</div>
+      <div class="sub">Opens Shortcuts after each workout</div></div>${toggle('healthAuto')}</div></div>`;
+
   const n = finished().length;
   body += `<div class="section-title">Your data</div>
     <div class="help" style="margin:0 4px 10px">Everything is saved on this phone. Export a backup now and then — you can restore it on any device.</div>
@@ -901,6 +954,7 @@ const actions = {
   restSkip: () => { ui.rest = null; cancelBeep(); render(); },
 
   upload: (d) => uploadWorkout(d.id),
+  health: (d) => sendToHealth(d.id),
   deleteWorkout: (d) => {
     if (!confirm('Delete this workout? This cannot be undone.' + (wById(d.id)?.stravaId ? ' (It stays on Strava.)' : ''))) return;
     db.workouts = db.workouts.filter((w) => w.id !== d.id);
@@ -949,6 +1003,7 @@ const inputs = {
   reps: (v, d) => { const { set } = findSet(d.e, d.s); if (set) set.reps = Math.max(0, parseInt(v, 10) || 0); },
   clientId: (v) => { db.settings.clientId = v.trim(); },
   clientSecret: (v) => { db.settings.clientSecret = v.trim(); },
+  healthShortcut: (v) => { db.settings.healthShortcut = v; },
   pickSearch: (v) => { ui.sheet.search = v; $('#picker-list').innerHTML = pickerList(); return false; },
   libSearch: (v) => { ui.libSearch = v; $('#lib-list').innerHTML = libraryList(); return false; },
 };

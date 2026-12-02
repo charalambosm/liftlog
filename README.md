@@ -7,6 +7,7 @@ Lift Log is a web app you install on your iPhone home screen. Once installed, it
 - **Rest timer.** It starts when you tick off a set and beeps when the rest is over.
 - **Progress.** Workouts per week, weekly volume, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
 - **Strava.** Each workout is posted as a *Weight Training* activity with every set in the description. This can happen automatically or with one tap.
+- **Apple Health.** Each workout can be saved to Health through a shortcut you build once. This can happen automatically or with one tap.
 - **Repeat a workout** to run the same session again. You can also export and restore backups, use kg or lb, and add your own exercises.
 
 ## 1. Put it online (free, about 5 minutes)
@@ -32,6 +33,19 @@ Open your app's address in **Safari** and tap **Share → Add to Home Screen**. 
 3. In Lift Log, open **Settings → Strava**, paste the **Client ID** and **Client Secret**, then tap **Connect with Strava**. When Strava asks, allow it to upload activities.
 
 Your keys and Strava login are stored only on your phone. A new Strava API app is limited to your own account, which is all a personal tracker needs.
+
+## 4. Apple Health (optional)
+Web apps can't write to Apple Health directly. Instead, Lift Log sends each workout to a shortcut you build once in the **Shortcuts** app, and the shortcut saves it to Health as a *Traditional Strength Training* workout.
+
+1. In Shortcuts, create a new shortcut named **Lift Log to Health**. You can use another name if you also enter it in Lift Log under **Settings → Apple Health**.
+2. Add **Get Dictionary from Input** and set it to use the **Shortcut Input**.
+3. Add **Get Dictionary Value** twice: once for the key `start` and once for `minutes`.
+4. Add **Log Workout**. Set the type to **Traditional Strength Training**, the start date to `start`, and the duration to `minutes` minutes.
+5. In Lift Log, open a finished workout and tap **Send to Apple Health**. Allow access to Health when iOS asks.
+
+To send every workout when you finish it, turn on **Settings → Apple Health → Send automatically when I finish**. If you use Strava too, Lift Log uploads to Strava first and then opens Shortcuts.
+
+The shortcut also receives `end`, `sets`, `volume`, `unit`, `name` and `notes` (the full set list), so you can add more steps, such as saving the notes to the Notes app.
 
 ## Your data
 All workouts are saved on your phone. iOS keeps data for home-screen apps, but it's still worth using **Settings → Export backup** now and then. You can restore that file on any device.
