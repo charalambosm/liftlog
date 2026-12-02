@@ -1,0 +1,42 @@
+# Lift Log: gym tracker with Strava sync
+
+Lift Log is a web app you install on your iPhone home screen. Once installed, it opens full-screen like a normal app and works offline at the gym. You don't need a Mac, Xcode or an Apple developer account.
+
+## What it does
+- **Log workouts.** Add exercises, enter weight and reps, and tick off each set. Your sets from last time are filled in for you.
+- **Rest timer.** It starts when you tick off a set and beeps when the rest is over.
+- **Progress.** Workouts per week, weekly volume, and a chart for each exercise (estimated 1RM, top set, volume, best reps). It also shows your personal records and marks a PR when you beat one.
+- **Strava.** Each workout is posted as a *Weight Training* activity with every set in the description. This can happen automatically or with one tap.
+- **Repeat a workout** to run the same session again. You can also export and restore backups, use kg or lb, and add your own exercises.
+
+## 1. Put it online (free, about 5 minutes)
+
+You only need to do this once. Pick one of these options.
+
+**Option A: GitHub Pages**
+1. Create a free account at github.com and make a new **public** repository, for example `liftlog`.
+2. Choose **Add file → Upload files** and upload everything in this folder, including the `icons` folder.
+3. In the repository, go to **Settings → Pages**. Set *Source* to **Deploy from a branch**, the branch to `main`, and the folder to `/ (root)`, then click Save.
+4. After about a minute the app is live at `https://YOUR-USERNAME.github.io/liftlog/`.
+
+**Option B: Netlify Drop**
+On a computer, open https://app.netlify.com/drop and drag this folder onto the page. Netlify gives you an address such as `https://something.netlify.app`. Sign up so the site stays online.
+
+## 2. Install it on your iPhone
+Open your app's address in **Safari** and tap **Share → Add to Home Screen**. From then on, always open Lift Log from the home-screen icon.
+
+## 3. Connect Strava (one time)
+1. Go to https://www.strava.com/settings/api and create an app. Any name, category and website will do.
+2. Set **Authorization Callback Domain** to your app's domain only, with no `https://` and no path. For example:
+   `your-username.github.io` or `something.netlify.app`.
+3. In Lift Log, open **Settings → Strava**, paste the **Client ID** and **Client Secret**, then tap **Connect with Strava**. When Strava asks, allow it to upload activities.
+
+Your keys and Strava login are stored only on your phone. A new Strava API app is limited to your own account, which is all a personal tracker needs.
+
+## Your data
+All workouts are saved on your phone. iOS keeps data for home-screen apps, but it's still worth using **Settings → Export backup** now and then. You can restore that file on any device.
+
+## Files
+- `index.html`, `styles.css` and `app.js`: the app itself. It's plain JavaScript with no build step.
+- `sw.js`: offline support.
+- `manifest.webmanifest` and `icons/`: what makes it installable.
