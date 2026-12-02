@@ -196,12 +196,14 @@ a { color: var(--accent); }
 .toggle input:checked + span::after { transform: translateX(20px); }
 
 #toast {
-  position: fixed; left: 50%; top: calc(var(--safe-top) + 12px); transform: translate(-50%, -150%);
+  position: fixed; left: 50%; top: calc(var(--safe-top) + 12px);
+  /* Hidden: slide past the top edge (and the notch / Dynamic Island) and fade out. */
+  transform: translate(-50%, calc(-100% - var(--safe-top) - 24px)); opacity: 0; pointer-events: none;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
   padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 50;
-  transition: transform .3s cubic-bezier(.2,.8,.2,1); max-width: 90vw; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s; max-width: 90vw; box-shadow: 0 8px 24px rgba(0,0,0,.5);
 }
-#toast.show { transform: translate(-50%, 0); }
+#toast.show { transform: translate(-50%, 0); opacity: 1; }
 #toast.error { border-color: var(--danger); }
 
 /* Warm-ups, RPE, suggestions */
